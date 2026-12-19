@@ -1,0 +1,25 @@
+# MATLAB/Octave
+*.mat
+*.fig
+*.mex*
+*.o
+*.obj
+*.so
+*.dll
+
+# Results
+results/
+*.mat
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Octave packages
+octave-workspace/
