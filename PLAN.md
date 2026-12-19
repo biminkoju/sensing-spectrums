@@ -11,15 +11,15 @@ A rigorous, publication-ready spectrum sensing simulation framework for comparin
 - [x] PROGRESS.md created
 - [x] Test infrastructure setup
 
-## Phase 1: Core Rigor (Week 1)
+## Phase 1: Core Rigor (Week 1) ✅ COMPLETE
 | Task | File(s) | Test | Status |
 |------|---------|------|--------|
-| Noise uncertainty model | `ss_noise_matrix.m`, `ss_validate_config.m` | Unit test: variance distribution | 🔄 In Progress |
-| Parallel Monte Carlo (parfor) | `ss_run_experiment.m` | Integration test: speedup + identical results | ⬜ |
-| CA-CFAR detector | `ss_stat_ca_cfar.m` | Unit test: known noise floor | ⬜ |
-| GLRT detector (known signal) | `ss_stat_glrt.m` | Unit test: matches analytical Pd | ⬜ |
-| Cyclostationary detector | `ss_stat_cyclo.m` | Unit test: SCF peak at known cycle freq | ⬜ |
-| Statistical comparison (McNemar) | `ss_statistical_test.m` | Unit test: p-value correctness | ⬜ |
+| Noise uncertainty model | `ss_noise_matrix.m`, `ss_validate_config.m` | Unit test: variance distribution | ✅ Done |
+| Parallel Monte Carlo (parfor) | `ss_run_experiment.m` | Integration test: speedup + identical results | ✅ Done |
+| CA-CFAR detector | `ss_stat_ca_cfar.m` | Unit test: known noise floor | ✅ Done |
+| GLRT detector (known signal) | `ss_stat_glrt.m` | Unit test: matches analytical Pd | ✅ Done |
+| Cyclostationary detector | `ss_stat_cyclo.m` | Unit test: SCF peak at known cycle freq | ✅ Done |
+| Statistical comparison (McNemar) | `ss_mcnemar_test_from_stats.m`, etc. | Unit test: p-value correctness | ✅ Done |
 
 ## Phase 2: Realistic Impairments (Week 2)
 | Task | File(s) | Test |
