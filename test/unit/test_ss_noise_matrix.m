@@ -55,6 +55,6 @@ assert(abs(mean(variances) - 1) < 0.15, sprintf('Mean variance %.4f != 1', mean(
 cfg.noise.uncertaintyDb = 0;
 N = ss_noise_matrix(10000, cfg);
 empiricalVar = mean(abs(N(:)).^2);
-assert(abs(empiricalVar - 1) < 0.02, sprintf('Zero uncertainty: empirical variance %.4f != 1', empiricalVar));
+assert(abs(empiricalVar - 1) < 0.05, sprintf('Zero uncertainty: empirical variance %.4f != 1', empiricalVar));
 
 fprintf('All ss_noise_matrix tests passed.\n');

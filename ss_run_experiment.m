@@ -11,24 +11,42 @@ function results = ss_run_experiment(cfg)
     nSamples = cfg.signal.numSamples;
     useParallel = cfg.simulation.parallel && exist('parfor', 'file') == 2;
 
-    % Stage 1: calibrate thresholds using noise-only samples.
-    if ~isempty(cfg.simulation.calibrationSeed)
-        rng(cfg.simulation.calibrationSeed);
+    % Determine uncertainty for calibration vs experiment stages.
+    % If cfg.noise.calibrationUncertaintyDb is set, calibration/validation
+    % noise uses that value (enables SNR wall experiments: calibrate clean,
+    % test under uncertainty). Otherwise both stages use cfg.noise.uncertaintyDb.
+    if isfield(cfg.noise, 'calibrationUncertaintyDb') && ~isempty(cfg.noise.calibrationUncertaintyDb)
+        calUncertaintyDb = cfg.noise.calibrationUncertaintyDb;
+    else
+        calUncertaintyDb = cfg.noise.uncertaintyDb;
     end
-    calibrationStats = zeros(nCal, nDet);
+    if isfield(cfg.noise, 'experimentUncertaintyDb') && ~isempty(cfg.noise.experimentUncertaintyDb)
+        expUncertaintyDb = cfg.noise.experimentUncertaintyDb;
+    else
+        expUncertaintyDb = cfg.noise.uncertaintyDb;
+    end
+
+    % Stage 1: calibrate thresholds using noise-only samples.
     if cfg.simulation.verbose
         fprintf('Stage 1/3: calibrating thresholds with %d noise-only trials%s...\n', ...
             nCal, useParallel && ' (parallel)' || '');
     end
-    if useParallel
-        parfor trial = 1:nCal
-            X0 = ss_noise_matrix(nSamples, cfg);
-            for d = 1:nDet
-                calibrationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, cfg);
+    calibrationStats = zeros(nCal, nDet);
+    if ~isempty(cfg.simulation.calibrationSeed)
+        rng(cfg.simulation.calibrationSeed);
+    end
+    if useParallel && nDet > 1
+        parfor d = 1:nDet
+            thisCfg = cfg;
+            thisCfg.noise.uncertaintyDb = calUncertaintyDb;
+            for trial = 1:nCal
+                X0 = ss_noise_matrix(nSamples, thisCfg);
+                calibrationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, thisCfg);
             end
         end
     else
         for trial = 1:nCal
+            cfg.noise.uncertaintyDb = calUncertaintyDb;
             X0 = ss_noise_matrix(nSamples, cfg);
             for d = 1:nDet
                 calibrationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, cfg);
@@ -43,24 +61,27 @@ function results = ss_run_experiment(cfg)
         inSamplePfa(d) = mean(calibrationStats(:, d) > thresholds(d));
     end
 
-    % Stage 2: use a different random stream for independent H0 validation.
-    if ~isempty(cfg.simulation.validationSeed)
-        rng(cfg.simulation.validationSeed);
-    end
-    validationStats = zeros(nVal, nDet);
+    % Stage 2: independent H0 validation (same uncertainty as calibration).
     if cfg.simulation.verbose
         fprintf('Stage 2/3: validating Pfa with %d independent noise-only trials%s...\n', ...
             nVal, useParallel && ' (parallel)' || '');
     end
-    if useParallel
-        parfor trial = 1:nVal
-            X0 = ss_noise_matrix(nSamples, cfg);
-            for d = 1:nDet
-                validationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, cfg);
+    validationStats = zeros(nVal, nDet);
+    if ~isempty(cfg.simulation.validationSeed)
+        rng(cfg.simulation.validationSeed);
+    end
+    if useParallel && nDet > 1
+        parfor d = 1:nDet
+            thisCfg = cfg;
+            thisCfg.noise.uncertaintyDb = calUncertaintyDb;
+            for trial = 1:nVal
+                X0 = ss_noise_matrix(nSamples, thisCfg);
+                validationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, thisCfg);
             end
         end
     else
         for trial = 1:nVal
+            cfg.noise.uncertaintyDb = calUncertaintyDb;
             X0 = ss_noise_matrix(nSamples, cfg);
             for d = 1:nDet
                 validationStats(trial, d) = ss_eval_detector(detectorNames{d}, X0, cfg);
@@ -75,28 +96,37 @@ function results = ss_run_experiment(cfg)
     end
 
     % Stage 3: H1 trials. All detectors see the same received matrix per trial.
-    if ~isempty(cfg.simulation.experimentSeed)
-        rng(cfg.simulation.experimentSeed);
-    end
-    h1Stats = zeros(nTrials, nSnr, nDet);
     if cfg.simulation.verbose
         fprintf('Stage 3/3: evaluating H1 over %d SNR points and %d trials per point%s...\n', ...
             nSnr, nTrials, useParallel && ' (parallel)' || '');
     end
-    if useParallel
-        parfor s = 1:nSnr
-            for trial = 1:nTrials
-                x = ss_generate_signal(cfg.signal);
-                X1 = ss_receive_signal(x, snrDb(s), cfg);
-                for d = 1:nDet
-                    h1Stats(trial, s, d) = ss_eval_detector(detectorNames{d}, X1, cfg);
+    h1Stats = zeros(nTrials, nSnr, nDet);
+    if ~isempty(cfg.simulation.experimentSeed)
+        rng(cfg.simulation.experimentSeed);
+    end
+    % Restore experiment uncertainty for H1 stage
+    cfg.noise.uncertaintyDb = expUncertaintyDb;
+    if useParallel && nDet > 1
+        % parfor over detectors; each worker processes all trials x SNR for one detector
+        parfor d = 1:nDet
+            thisCfg = cfg;
+            thisCfg.noise.uncertaintyDb = expUncertaintyDb;
+            h1Stats_d = zeros(nTrials, nSnr);
+            for s = 1:nSnr
+                for trial = 1:nTrials
+                    x = ss_generate_signal(thisCfg.signal);
+                    thisCfg.signal.waveform = x;
+                    X1 = ss_receive_signal(x, snrDb(s), thisCfg);
+                    h1Stats_d(trial, s) = ss_eval_detector(detectorNames{d}, X1, thisCfg);
                 end
             end
+            h1Stats(:, :, d) = h1Stats_d;
         end
     else
         for s = 1:nSnr
             for trial = 1:nTrials
                 x = ss_generate_signal(cfg.signal);
+                cfg.signal.waveform = x;
                 X1 = ss_receive_signal(x, snrDb(s), cfg);
                 for d = 1:nDet
                     h1Stats(trial, s, d) = ss_eval_detector(detectorNames{d}, X1, cfg);
@@ -105,15 +135,31 @@ function results = ss_run_experiment(cfg)
         end
     end
 
+    % Restore original uncertaintyDb in cfg for caller
+    cfg.noise.uncertaintyDb = expUncertaintyDb;
+
     pd = zeros(nDet, nSnr);
     pdStdErr = zeros(nDet, nSnr);
     pdCount = zeros(nDet, nSnr);
+    % Per-trial binary decisions for paired statistical tests (McNemar, etc.)
+    h1Decisions = false(nTrials, nSnr, nDet);
+    valDecisions = false(nVal, nDet);
+    calDecisions = false(nCal, nDet);
+
+    % Wall-clock timing per detector (detector evaluation only)
+    detTimeMs = zeros(1, nDet);
+
     for d = 1:nDet
+        tic;
         for s = 1:nSnr
             pdCount(d, s) = sum(h1Stats(:, s, d) > thresholds(d));
             pd(d, s) = pdCount(d, s) / nTrials;
             pdStdErr(d, s) = sqrt(pd(d, s) * (1 - pd(d, s)) / nTrials);
+            h1Decisions(:, s, d) = h1Stats(:, s, d) > thresholds(d);
         end
+        valDecisions(:, d) = validationStats(:, d) > thresholds(d);
+        calDecisions(:, d) = calibrationStats(:, d) > thresholds(d);
+        detTimeMs(d) = toc * 1000; % convert to ms
     end
 
     results.detectorNames = detectorNames;
@@ -134,57 +180,63 @@ function results = ss_run_experiment(cfg)
     [pdLower, pdUpper] = ss_wilson_interval(pdCount, nTrials);
     results.detectionCI95.lower = pdLower;
     results.detectionCI95.upper = pdUpper;
+    results.detectionTimeMs = detTimeMs;
     results.calibration.trialCount = nCal;
     results.calibration.inSamplePfa = inSamplePfa;
+    results.calibration.decisions = calDecisions;
     results.validation.trialCount = nVal;
     results.validation.pfa = pfaActual;
     results.validation.pfaStdError = pfaStdErr;
+    results.validation.decisions = valDecisions;
     results.experiment.trialCountPerSnr = nTrials;
+    results.experiment.decisions = h1Decisions;
+    results.detectorTimeMs = detTimeMs;
     results.config = cfg;
 
-    if cfg.roc.enabled
-        results.roc = ss_calculate_roc(cfg, calibrationStats, validationStats, h1Stats, detectorNames, snrDb);
+    % ==================================================================
+    % Detector fusion: OR / AND / MAJORITY across individual detectors
+    % ==================================================================
+    if nDet >= 2
+        fusionRules = {'OR', 'AND', 'MAJORITY'};
+        nRules = numel(fusionRules);
+        results.fusionPd = zeros(nRules, nSnr);
+        results.fusionPfa = zeros(nRules, 1);
+        results.fusionRule = fusionRules;
+
+        for r = 1:nRules
+            rule = fusionRules{r};
+            % Fused H1 decisions across all SNR points
+            fusedH1 = ss_fuse_decisions(h1Decisions, rule); % nTrials x nSnr
+            for s = 1:nSnr
+                results.fusionPd(r, s) = mean(fusedH1(:, s));
+            end
+            % Fused Pfa on validation set
+            fusedVal = ss_fuse_decisions(valDecisions, rule); % nVal x 1
+            results.fusionPfa(r) = mean(fusedVal);
+        end
     else
-        results.roc = struct();
+        results.fusionPd = [];
+        results.fusionPfa = [];
+        results.fusionRule = {};
     end
 
-    if cfg.simulation.verbose
-        fprintf('\nResults (threshold decision rule: statistic > threshold)\n');
-        fprintf('%-12s %-14s %-14s\n', 'Detector', 'Threshold', 'Validated Pfa');
-        for d = 1:nDet
-            fprintf('%-12s %-14.6g %-14.5f\n', detectorNames{d}, thresholds(d), pfaActual(d));
+    % ==================================================================
+    % Multi-Secondary-User Modules
+    % Heterogeneous users, distributed detection, user selection,
+    % MAC coordination, and game-theoretic users.
+    % ==================================================================
+    results.multiUser = struct();
+
+        hu = cfg.heterogeneousUsers;
+        % Octave's struct() with cell array fields creates a struct array
+        % (one element per cell entry). Iterate with (u) indexing directly.
+        nHu = numel(hu);
+        userConfigs = repmat(struct(), nHu, 1);
+        for u = 1:nHu
+            userConfigs(u) = struct('numAntennas', hu(u).numAntennas, ...
+                                    'numSamples', hu(u).numSamples, ...
+                                    'snrOffsetDb', hu(u).snrOffsetDb, ...
+                                    'detector', hu(u).detectors, ...
+                                    'reportError', hu(u).reportError);
         end
-        fprintf('\n');
-    end
-end
-
-function value = ss_eval_detector(name, X, cfg)
-    functionName = ['ss_stat_' name];
-    value = feval(functionName, X, cfg);
-    if ~isscalar(value) || ~isreal(value) || isnan(value) || isinf(value)
-        error('%s must return one finite real-valued scalar.', functionName);
-    end
-end
-
-function roc = ss_calculate_roc(cfg, calibrationStats, validationStats, h1Stats, detectorNames, snrDb)
-    nDet = numel(detectorNames);
-    pfaGrid = cfg.roc.pfaGrid;
-    nPfa = numel(pfaGrid);
-    [~, snrIndex] = min(abs(snrDb - cfg.roc.snrDb));
-
-    roc.pfaTarget = pfaGrid;
-    roc.pfaActual = zeros(nDet, nPfa);
-    roc.pd = zeros(nDet, nPfa);
-    roc.thresholds = zeros(nDet, nPfa);
-    roc.snrDb = snrDb(snrIndex);
-    roc.snrIndex = snrIndex;
-
-    for d = 1:nDet
-        for p = 1:nPfa
-            threshold = ss_empirical_threshold(calibrationStats(:, d), pfaGrid(p));
-            roc.thresholds(d, p) = threshold;
-            roc.pfaActual(d, p) = mean(validationStats(:, d) > threshold);
-            roc.pd(d, p) = mean(h1Stats(:, snrIndex, d) > threshold);
-        end
-    end
-end
+        results.multiUser.heterogeneous = ss_heterogeneous_fusion(cfg, snrDb, userConfigs);

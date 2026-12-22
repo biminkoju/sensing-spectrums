@@ -3,12 +3,13 @@ function x = ss_mod_fsk(nSamples, samplesPerSymbol, M)
 %
 % Adjacent tones are separated by 1/samplesPerSymbol cycles per sample.
 % This is a simple complex-baseband CPFSK-like signal model for sensing.
+% FSK doesn't use pulse shaping in the same way - it's inherently continuous phase.
 
     if M < 2 || M ~= floor(M)
         error('FSK order must be an integer >= 2.');
     end
     nSymbols = ceil(nSamples / samplesPerSymbol);
-    data = randi([0 M-1], nSymbols, 1);
+    data = randi([0, M-1], nSymbols, 1);
     x = zeros(nSamples, 1);
     phase = 0;
     sampleIndex = 1;
@@ -24,4 +25,7 @@ function x = ss_mod_fsk(nSamples, samplesPerSymbol, M)
             sampleIndex = sampleIndex + 1;
         end
     end
+
+    % Normalize to unit power
+    x = x ./ sqrt(mean(abs(x).^2));
 end

@@ -26,9 +26,11 @@ function x = ss_generate_signal(signalCfg)
         elseif strcmp(name, 'qam') || strcmp(name, 'mqam')
             family = 'qam';
             M = signalCfg.modulationOrder;
+            useGray = isfield(signalCfg, 'useGray') && signalCfg.useGray;
         elseif strcmp(name, 'fsk') || strcmp(name, 'mfsk')
             family = 'fsk';
             M = signalCfg.modulationOrder;
+            useGray = false;
         else
             token = regexp(name, '^([0-9]+)(psk|qam|fsk)$', 'tokens', 'once');
             if isempty(token)
@@ -36,10 +38,23 @@ function x = ss_generate_signal(signalCfg)
             end
             M = str2double(token{1});
             family = token{2};
+            useGray = false;
         end
 
         generatorName = ['ss_mod_' family];
-        x = feval(generatorName, n, sps, M);
+        if isfield(signalCfg, 'pulseShaping') && isstruct(signalCfg.pulseShaping)
+            if strcmp(family, 'qam')
+                x = feval(generatorName, n, sps, M, signalCfg.pulseShaping, useGray);
+            else
+                x = feval(generatorName, n, sps, M, signalCfg.pulseShaping);
+            end
+        else
+            if strcmp(family, 'qam')
+                x = feval(generatorName, n, sps, M, [], useGray);
+            else
+                x = feval(generatorName, n, sps, M);
+            end
+        end
     end
 
     x = x(:);

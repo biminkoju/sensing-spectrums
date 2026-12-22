@@ -17,60 +17,63 @@ function value = ss_stat_cyclo(X, cfg)
     % Cycle frequency (normalized cycles/sample)
     alpha = 1 / sps; % Symbol rate
 
-    % Frequency resolution
-    nfft = min(256, nSamples);
-    if nfft < 32
-        nfft = 32;
+    % Frequency resolution: choose block length to get >= 4 overlapping blocks
+    blockLen = min(64, floor(nSamples / 2));
+    if blockLen < 16
+        value = ss_stat_ed(X, cfg);
+        return;
+    end
+    nfft = blockLen;
+    hop = blockLen / 2;
+    nBlocks = floor((nSamples - blockLen) / hop) + 1;
+    
+    if nBlocks < 4
+        % Not enough data for SCF, fall back to simple energy
+        value = ss_stat_ed(X, cfg);
+        return;
     end
 
-    % Compute SCF using FFT Accumulation Method (FAM) simplified
-    % For each antenna, compute cyclic periodogram
+    % Compute SCF using the time-smoothing method:
+    %   S_x^alpha(f) = E[ X(f + alpha/2) * conj(X(f - alpha/2)) ]
+    % where X(f) is the FFT of a data block. Average over blocks,
+    % then take the peak magnitude normalized by the noise floor.
+
     scfMax = 0;
     for m = 1:nRx
         x = X(:, m);
-        
-        % Zero-pad to nfft
-        if nSamples < nfft
-            x = [x; zeros(nfft - nSamples, 1)];
-        end
-        
-        % Split into overlapping blocks
-        blockLen = nfft;
-        hop = blockLen / 2;
-        nBlocks = floor((nSamples - blockLen) / hop) + 1;
-        
-        if nBlocks < 4
-            % Not enough data for SCF, fall back to simple energy
-            value = ss_stat_ed(X, cfg);
-            return;
-        end
 
-        % Compute cyclic periodogram for each block
+        % Cyclic periodogram per block
         scfSum = zeros(nfft, 1);
+        alphaBin = max(1, round(alpha * nfft / 2)); % bins offset for alpha/2
+
         for b = 0:nBlocks-1
             startIdx = b * hop + 1;
-            block = x(startIdx : startIdx + blockLen - 1) .* ...
-                exp(-1i * 2 * pi * alpha * (startIdx : startIdx + blockLen - 1)');
-            Xf = fft(block);
-            % SCF at cycle alpha: S^alpha(f) = E[X(f+alpha/2) * X*(f-alpha/2)]
-            % Simplified: use conjugate cyclic periodogram
-            Xf_conj = conj(Xf);
-            % Shift by alpha (approximate since alpha may not be integer bin)
-            alphaBin = round(alpha * nfft);
-            if alphaBin == 0
-                alphaBin = 1; % Minimum shift
+            block = x(startIdx : startIdx + blockLen - 1);
+            % Apply a Hann window to reduce spectral leakage
+            k = (0:blockLen-1)';
+            window = 0.5 - 0.5 * cos(2 * pi * k / max(blockLen-1, 1));
+            Xf = fft(block .* window, nfft);
+
+            % Shift spectrum by +/- alpha/2 bins
+            Xf_plus = circshift(Xf, -alphaBin);   % X(f + alpha/2)
+            Xf_minus = circshift(Xf, alphaBin);   % X(f - alpha/2)
+            % Zero out bins where the shift wrapped around (invalid edges)
+            valid = ones(nfft, 1);
+            if alphaBin > 0
+                valid(nfft-alphaBin+1:nfft) = 0; % wrap in plus shift
+                valid(1:alphaBin) = 0;           % wrap in minus shift
             end
-            Xf_shift = circshift(Xf, alphaBin);
-            scfSum = scfSum + abs(Xf .* Xf_shift);
+            scfSum = scfSum + valid .* (Xf_plus .* conj(Xf_minus));
         end
         scfAvg = scfSum / nBlocks;
 
-        % Noise floor estimate (average of off-peak bins)
-        noiseFloor = median(scfAvg);
+        % Noise floor: median of off-peak bins (exclude peak region)
+        mag = abs(scfAvg);
+        noiseFloor = median(mag);
         if noiseFloor > 0
-            scfPeak = max(scfAvg) / noiseFloor;
+            scfPeak = max(mag) / noiseFloor;
         else
-            scfPeak = max(scfAvg);
+            scfPeak = max(mag);
         end
         scfMax = max(scfMax, scfPeak);
     end

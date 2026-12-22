@@ -24,7 +24,7 @@ cfg.simulation.calibrationTrials = 500;
 cfg.simulation.validationTrials = 500;
 cfg.simulation.verbose = false;
 cfg.simulation.parallel = false;
-cfg.detectors = {'ed', 'mme', 'ca_cfar', 'glrt', 'cyclo'};
+cfg.detectors = {'ed', 'mme', 'ca_cfar', 'glrt', 'cyclo', 'moment', 'cav', 'os_cfar', 'me', 'glrt_unknown'};
 cfg.roc.enabled = true;
 cfg.roc.snrDb = 0;
 cfg.roc.pfaGrid = logspace(-3, -1, 10);
@@ -34,7 +34,7 @@ cfg.output.saveMat = false;
 results = run_spectrum_sensing(cfg);
 
 %% Test 2: All detectors present
-expectedDetectors = {'ed', 'mme', 'ca_cfar', 'glrt', 'cyclo'};
+expectedDetectors = {'ed', 'mme', 'ca_cfar', 'glrt', 'cyclo', 'moment', 'cav', 'os_cfar', 'me', 'glrt_unknown'};
 assert(isequal(sort(results.detectorNames), sort(expectedDetectors)), ...
     'Not all detectors in results');
 

@@ -9,10 +9,16 @@ function value = ss_stat_glrt(X, cfg)
 % GLRT statistic: |s^H X|^2 / (s^H s * noiseVariance * N)
 % Equivalent to matched filter output energy.
 
-    % Generate the known signal waveform
-    s = ss_generate_signal(cfg.signal); % nSamples x 1, unit power
+    % Use the actual transmitted waveform (generated once per trial in
+    % ss_run_experiment). Fall back to generating one if not provided.
+    if isfield(cfg.signal, 'waveform') && ~isempty(cfg.signal.waveform)
+        s = cfg.signal.waveform(:);
+    else
+        s = ss_generate_signal(cfg.signal); % nSamples x 1, unit power
+    end
     nSamples = length(s);
     nRx = size(X, 2);
+    s = s(:);
 
     % Matched filter per antenna, then combine
     % For each antenna: y_m = s^H X_m / ||s||

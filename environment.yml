@@ -1,0 +1,7 @@
+name: spectrum-sensing
+channels:
+  - conda-forge
+dependencies:
+  - octave >=9.0
+  - octave-parallel
+  - git

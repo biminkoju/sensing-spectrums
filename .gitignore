@@ -1,25 +1,42 @@
-# MATLAB/Octave
-*.mat
-*.fig
-*.mex*
-*.o
-*.obj
-*.so
-*.dll
+# Papers directory - ignore everything inside
+papers/
 
-# Results
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# MATLAB/Octave workspace files
+*.mat
+octave-workspace
+octave-workspace-save-*
+
+# Results and data output
 results/
-*.mat
+*.csv
 
-# OS
+# Generated figures
+*.png
+*.pdf
+
+# Log files
+*.log
+.nohup.out
+
+# OS files
 .DS_Store
 Thumbs.db
 
-# Editor
+# Temporary files
+*.tmp
+*~
+
+# IDE
 .vscode/
 .idea/
 *.swp
-*~
+*.swo
 
-# Octave packages
-octave-workspace/
+# MATLAB/Octave auto-generated
+/private/
+/matlab/

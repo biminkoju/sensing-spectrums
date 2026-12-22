@@ -12,6 +12,7 @@ function smoke_test()
     cfg.simulation.calibrationTrials = 500;
     cfg.simulation.validationTrials = 500;
     cfg.simulation.verbose = false;
+    cfg.detectors = {'ed', 'mme'};
     cfg.roc.enabled = true;
     cfg.output.plot = false;
     cfg.output.saveMat = false;

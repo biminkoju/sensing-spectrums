@@ -1,0 +1,150 @@
+# Might Do — Future Ideas & Suggestions for the Spectrum-Sensing Framework
+
+This document contains all suggestions and ideas for future work on the spectrum-sensing
+project. Items marked `[DONE]` have been implemented. Items marked `[PENDING]` are
+ready to be started.
+
+---
+
+## 1. Deep Learning Detector [PENDING — Highest Publication Potential]
+
+A CNN or Transformer-based detector trained on spectrograms or raw IQ samples,
+compared head-to-head against all 14 classical detectors under the same statistical
+framework (Wilson CIs, McNemar significance, ROC curves).
+
+**Files to create:**
+- `ss_stat_deep_learning.m` — Octave wrapper for CNN inference (loads PyTorch/ONNX model)
+- `train_dl_detector.py` — PyTorch training script (spectrogram or raw IQ input)
+- `generate_dl_figures.py` — Comparison charts: DL vs all 14 classical detectors
+
+**Why:** Most papers do either classical OR ML detection, rarely both fairly compared.
+This would be a genuine research contribution.
+
+**Dependencies:** Python with PyTorch/Torchvision, ONNX export, Octave-Python bridge or
+system call to run inference.
+
+---
+
+## 2. Academic Paper Writing [PENDING — LaTeX Template]
+
+All figures, tables, CSVs, and statistical validation already exist in `results/`.
+A LaTeX paper template with auto-generated tables from `results/master_dataset.csv`
+would turn this into a submit-ready manuscript.
+
+**Files to create:**
+- `paper/main.tex` — Main LaTeX document
+- `paper/results_table_generator.m` — Auto-populate tables from CSV results
+- `paper/references.bib` — BibTeX entries for the 6 papers in `papers/`
+
+**Sections needed:** Abstract, Introduction, Related Work, System Model, Detectors,
+Experimental Setup, Results (Pd vs SNR, ROC, Pareto frontier, low-SNR waterfall,
+ablation, sensitivity), Discussion, Conclusion.
+
+**Why:** All the hard work (figures, stats, validation) is done. Only prose remains.
+
+---
+
+## 3. Hardware-in-the-Loop (USRP/SDR) Interface [PENDING — High Impact]
+
+Over-the-air validation would prove the simulations match reality. Currently all results
+are simulation-only.
+
+**Files to create:**
+- `ss_sdr_interface.m` — Octave interface to SDR hardware (SoapySDR, UHD, or RTL-SDR)
+- `ss_sdr_receive.m` — Capture complex IQ samples from hardware
+- `ss_sdr_transmit.m` — Transmit known test signals (for over-the-air validation)
+- `test/integration/test_sdr.m` — Integration test with hardware fallback to simulation
+
+**Hardware options:**
+- RTL-SDR (~$25): Receive only, ~2.4 MHz sample rate, good for learning
+- USRP B210/N210 (~$700-1000): Full duplex, better quality, needs UHD drivers
+- BladeRF / LimeSDR: Mid-range alternatives
+
+**Why:** A reviewer will ask "Does this work on real signals?" Even a small over-the-air
+test (two RTL-SDRs, one transmitting QPSK, one receiving) strengthens the paper
+significantly.
+
+**Note:** Octave hardware support is limited — may need Python (PySDR, SoapySDR-Python)
+as a bridge, with Octave calling Python via `system()` or `python()` command.
+
+---
+
+## 4. Online Threshold Adaptation [PENDING — Medium Impact]
+
+ML-based threshold tuning that adapts to changing noise environments without full
+re-calibration. Useful for cognitive radios operating in dynamic spectrum where noise
+floor drifts over time.
+
+**Files to create:**
+- `ss_adaptive_threshold.m` — Online threshold estimator (exponential moving average,
+  Bayesian update, or lightweight ML model)
+- `ss_test_adaptive_threshold.m` — Unit tests for adaptation under noise non-stationarity
+
+**Why:** Current framework assumes stationary noise during calibration. Real spectrum
+has time-varying noise floors.
+
+---
+
+## 5. Real-Time Throughput Profiling [PENDING — Low Impact]
+
+Measure actual processing latency (samples/second) on real hardware, not just theoretical
+FLOPs. Currently `ss_compute_complexity.m` computes theoretical FLOPs and wall-clock ms,
+but not real-time throughput.
+
+**Files to create:**
+- `ss_profile_throughput.m` — Benchmark samples/second per detector on target hardware
+- Update `ss_compute_complexity.m` to include real-time throughput field
+
+**Why:** Complements the theoretical complexity analysis with practical numbers.
+
+---
+
+## 6. Already Implemented (Do Not Duplicate)
+
+The following suggestions have already been implemented in this project:
+
+| Idea | File | Status |
+|------|------|--------|
+| Literature reproduction (Zeng-Liang eigenvalue/cyclostationary detectors) | `ss_stat_eme.m`, `ss_stat_cyclo.m`, `ss_stat_glrt.m`, `ss_stat_mme.m` | [DONE] |
+| CI/CD pipeline (GitHub Actions) | `.github/workflows/test.yml` | [DONE] |
+| Docker reproducibility | `Dockerfile`, `environment.yml` | [DONE] |
+| Active interferer modeling | `ss_receive_signal.m` (`signal.interferers`) | [DONE] |
+| Modulation classification | `ss_stat_classify.m` | [DONE] |
+| Throughput & energy analysis | `ss_compute_throughput.m` | [DONE] |
+| Parameter sensitivity analysis | `ss_sensitivity_analysis.m` | [DONE] |
+| Computational complexity (FLOPs + runtime) | `ss_compute_complexity.m` | [DONE] |
+| Fusion & cooperative detection | `ss_fuse_decisions.m`, `ss_cooperative_fusion.m` | [DONE] |
+| Sequential detection (SPRT) | `ss_sprt.m` | [DONE] |
+| CI coverage validation | `ss_validate_ci_coverage.m` | [DONE] |
+| Multi-secondary-user framework (5 modules) | `ss_heterogeneous_fusion.m`, `ss_distributed_detection.m`, `ss_user_selection.m`, `ss_mac_coordination.m`, `ss_game_theoretic_users.m` | [DONE] |
+| Real-world RF pipeline (SigMF reader) | `ss_read_sigmf.m`, `ss_sweep_real_data.m` | [DONE] |
+| Wideband spectrum sensing | `ss_wideband_sensing.m`, `ss_compressed_sensing_mb.m` | [DONE] |
+| Adversarial security testing | `ss_smart_jammer.m`, `ss_spoofing_attack.m`, `ss_adversarial_interference.m` | [DONE] |
+| Symbol timing recovery | `ss_timing_recovery.m` | [DONE] |
+| Multiple primary users | `ss_multiple_primary_users.m` | [DONE] |
+| Master research sweep (28 sections) | `master_research_sweep.m` | [DONE] |
+| Figure generation (22 charts) | `generate_master_figures.py` | [DONE] |
+| Parallel execution (parfor over detectors) | `ss_run_experiment.m` | [DONE] |
+| CI coverage Monte Carlo | `ss_validate_ci_coverage.m` | [DONE] |
+| Mathematical appendix | `MATH.md` | [DONE] |
+| Detector implementation guide | `DETECTOR_IMPLEMENTATION_GUIDE.md` | [DONE] |
+| Project showcase | `PROJECT_SHOWCASE.md` | [DONE] |
+
+---
+
+## Priority Order for Future Work
+
+1. **Deep learning detector** — strongest publication opportunity
+2. **Academic paper** — all data ready, just needs prose
+3. **Hardware-in-the-loop** — strongest real-world validation
+4. **Online threshold adaptation** — addresses non-stationary noise limitation
+5. **Real-time throughput profiling** — practical complement to theoretical FLOPs
+
+---
+
+## How to Use This File
+
+Review items in priority order. Each `[PENDING]` item is self-contained and can be
+started independently. The framework's modular design (detector dispatcher, config
+structs, result export) makes adding new features straightforward — see
+`DETECTOR_IMPLEMENTATION_GUIDE.md` for the standard pattern.
