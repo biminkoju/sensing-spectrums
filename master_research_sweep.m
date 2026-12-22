@@ -43,26 +43,29 @@ MASTER_CFG.output.fileName = 'results/raw/master_results.mat';
 
 %% Helper: Run a single experiment with detailed logging
 function r = run_master_experiment(cfgIn, sweepName, expIdx, totalExps)
+    if nargin < 4
+        sweepName = 'experiment';
+        expIdx = 1;
+        totalExps = 1;
+    end
     cfg = ss_default_config(cfgIn);
     cfg = ss_validate_config(cfg);
     cfg.simulation.verbose = false;
     nDet = numel(cfg.detectors);
     nSnr = numel(cfg.sensing.snrDb);
-    fprintf('    [%d/%d] Starting experiment: %d detectors x %d SNR points ...
-', ...
+    fprintf('    [%d/%d] Starting experiment: %d detectors x %d SNR points', ...
         expIdx, totalExps, nDet, nSnr);
     tic;
     r = ss_run_experiment(cfg);
     elapsed = toc;
     if isfield(r, 'detectorNames')
-    fprintf('    [%d/%d] Complete: %.2fs elapsed\n', expIdx, totalExps, elapsed);
+        fprintf('    [%d/%d] Complete: %.2fs elapsed', expIdx, totalExps, elapsed);
         for d = 1:min(5, numel(r.detectorNames))
             snrIdx = find(r.snrDb == 0);
             if isempty(snrIdx), snrIdx = numel(r.snrDb); end
             pd = r.detectionProbability(d, snrIdx);
             pfa = r.falseAlarmProbability(d);
-            fprintf('      %-14s Pd=%.4f  Pfa=%.4f
-', ...
+            fprintf('      %-14s Pd=%.4f  Pfa=%.4f', ...
                 r.detectorNames{d}, pd, pfa);
         end
     end
@@ -144,8 +147,7 @@ function print_progress(expIdx, total, sectionName, itemName)
         etaStr = 'ETA: --:--:--';
     end
     pct = expIdx / total * 100;
-    fprintf('  [%.1f%% %d/%d] %s: %s | %s
-', ...
+    fprintf('  [%.1f%% %d/%d] %s: %s | %s', ...
         pct, expIdx, total, etaStr, sectionName, itemName);
 end
 masterResults.sweepNames = {};
