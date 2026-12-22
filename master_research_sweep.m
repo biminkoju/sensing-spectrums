@@ -55,8 +55,7 @@ function r = run_master_experiment(cfgIn, sweepName, expIdx, totalExps)
     r = ss_run_experiment(cfg);
     elapsed = toc;
     if isfield(r, 'detectorNames')
-        fprintf('    [%d/%d] Complete: %.2fs elapsed
-', expIdx, totalExps, elapsed);
+    fprintf('    [%d/%d] Complete: %.2fs elapsed\n', expIdx, totalExps, elapsed);
         for d = 1:min(5, numel(r.detectorNames))
             snrIdx = find(r.snrDb == 0);
             if isempty(snrIdx), snrIdx = numel(r.snrDb); end
